@@ -1,19 +1,20 @@
 import java.util.ArrayList;
 import java.util.List;
 
-public class Qn94 {
+public class Qn94_Tree {
+    
+    public static List<Integer> inorderTraversal(TreeNode root) {
+        if (root == null) return new ArrayList<>();
+        List<Integer> l = new ArrayList<>();
+        treeTrav(root, l);
+        return l;
+    }
     private static void treeTrav(TreeNode n, List<Integer> l) {
         if (n == null) return;
         treeTrav(n.left, l);
         l.add(n.val);
         treeTrav(n.right, l);
         // l.add(n.val);
-    }
-    public static List<Integer> inorderTraversal(TreeNode root) {
-        if (root == null) return new ArrayList<>();
-        List<Integer> l = new ArrayList<>();
-        treeTrav(root, l);
-        return l;
     }
     
     public static void main(String[] args) {

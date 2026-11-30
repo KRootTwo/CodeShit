@@ -1,0 +1,20 @@
+THINGS                                              QUANTITY                PURPOSE
+
+---------------------------------------------------------------------------------------------------------
+
+830 points breadboard                               1                       Placing components
+
+Male-Male Jumper Wire                               IDK                     Connections
+
+16x2 1602 LCD Display with                          1                       Show charging states, req voltages
+
+220 kΩ 1/2 W resistors                              1 for each LED          So LED dont go BOOM
+
+5mm Diffused LED - RED, BLUE, YELLOW, GREEN         5 each                  Showing charging states
+
+10K SATO 16mm rotary potentiometer                  3                       Set Voltage req
+
+ESP32 30-Pin Type-C CP2102 Dev Board                1                       DA BRAIN
+
+1/4 W Resistor Assortment Box                       for emergency           EMERGENCY
+

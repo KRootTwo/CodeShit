@@ -19,25 +19,25 @@ public class L148 {
 		ListNode q = divAmerge(head2);
 		return merge(p, q);
 	}
-	public static ListNode merge (ListNode p, ListNode q) {
+	public static ListNode merge(ListNode p, ListNode q) {
 		ListNode r = new ListNode();
 		ListNode dummy = r;
 
 		while (p != null && q != null) {
 			if (p.val < q.val) {
 				dummy.next = p;
-				dummy = dummy.next; 
-				p = p.next; 
-			}
-			else {
+				p = p.next;
+			} else {
 				dummy.next = q;
-				dummy = dummy.next; 
 				q = q.next;
 			}
+			dummy = dummy.next;
 		}
+
 		if (p != null) dummy.next = p;
 		if (q != null) dummy.next = q;
-		return r;
+
+		return r.next;
 	}
 
 }

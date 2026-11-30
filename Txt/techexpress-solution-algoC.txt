@@ -1,0 +1,103 @@
+=== EV CHARGING LOAD COORDINATION (LLF + TRUST SCORE) ===
+
+IDEA
+  S decides HOW MUCH power to hand out
+  L decides WHO gets it first (lowest L first)
+
+--- SYMBOLS ---
+  tf       declared departure                  (h)
+  th       usual departure: median of past
+           actual ones, else building default  (h)
+  tf_eff   departure assumed by scheduler      (h)
+  tc       current time                        (h)
+  Δt       slot length = 0.25                  (h)
+  Bt       target battery                      (%)
+  Bc       current battery                     (%)
+  C        battery capacity                    (kWh)
+  P        max charging power,
+           min(car limit, charger limit)       (kW)
+  S        spare power                         (kW)
+  p        power given to a car                (kW)
+  T        trust score, 0 to 1
+  grace    allowed overstay = 1                (h)
+
+  Times are continuous: 8 AM next day = 32
+
+--- FORMULAS ---
+  S             = max(0, safe_limit - building_load)   # load excludes EVs
+  tf_eff        = tf + (1 - T) * max(0, th - tf)
+  time_needed   = ((Bt - Bc) / 100) * C / P
+  L             = (tf_eff - tc) - time_needed
+
+  L < 0 : can't reach target by tf_eff, even at max power
+  L = 0 : needs max power nonstop
+  L > 0 : can wait L hours, if it gets full power afterwards
+
+--- EXAMPLES ---
+  1) Basic L (T = 1)
+     C = 40, Bc = 30, Bt = 80, P = 5, time left = 6 h
+     energy = 0.5 * 40 = 20 kWh
+     time_needed = 20 / 5 = 4 h
+     L = 6 - 4 = 2 h
+
+  2) Effect of trust
+     tc = 19, tf = 24, th = 32, time_needed = 4
+     T = 1.0 -> tf_eff = 24 -> L = 1
+     T = 0.5 -> tf_eff = 28 -> L = 5
+     T = 0.0 -> tf_eff = 32 -> L = 9
+
+  3) Spare power
+     safe_limit = 100, building_load = 70 -> S = 30 kW
+
+--- ALGORITHM ---
+new user: T = 1, th = default, incidents = empty, honest_streak = 0
+
+every slot:
+    S = max(0, safe_limit - building_load)
+    active = plugged-in cars with Bc < Bt
+
+    for each car in active:
+        tf_eff     = tf + (1 - T) * max(0, th - tf)
+        L          = (tf_eff - tc) - ((Bt - Bc) / 100) * C / P
+        overstayed = tc > tf + grace
+
+    sort active by (overstayed, L)       # False first, then lowest L
+
+    for each car in active:
+        need = ((Bt - Bc) / 100) * C / Δt
+        p = min(P, S, max(need, 1.4))    # 1.4 kW = 6 A at 230 V
+        if p < 1.4: p = 0
+        S = S - p
+        Bc = min(Bt, Bc + (p * Δt / C) * 100)
+
+    tc = tc + Δt
+
+on unplug:
+    remove incidents older than 30 days
+
+    if actual_departure > tf + grace and tf < th:
+        add today to incidents
+        honest_streak = 0
+        if count(incidents) > 2:
+            T = max(0, T - 0.2)
+    else:
+        honest_streak += 1
+        if honest_streak == 10:
+            T = min(1, T + 0.1)
+            honest_streak = 0
+
+--- COMPLEXITY ---
+  N cars, K slots: O(K * N log N)
+
+--- TO TEST ---
+  Baseline (equal sharing) vs LLF vs LLF + trust
+  Metrics: peak load, overload time, % cars ready on time,
+           honest users' missed targets
+  Tune: 30-day window, 2 free incidents, grace, penalty, recovery
+
+--- LIMITATIONS / NEXT ---
+  Ignores charging losses and slowdown near 100%
+  Low-trust user who really leaves early may get less charge
+  Not added yet: hopeless-car (L < 0) rule,
+                 minimum charge for tomorrow's trip,
+                 two-pass allocation (optional)

@@ -1,0 +1,109 @@
+
+L = (tf - tc) - ((Bt - Bc) / 100) * C / P
+
+L   = laxity                        (hours)
+tf  = dept time                     (hours)
+tc  = current time                  (hours)
+Bt  = target battery percentage     ( % )
+Bc  = current battery percentage    ( % )
+C   = battery capacity              (kWh)
+P   = max charging power rating     (kW)
+
+L < 0 -> unable to reach the target bat percentage in time
+L = 0 -> able to reach the target bat percentage exactly in time
+L > 0 -> able to reach the target bat percentage in time
+
+S = safe limit - building load        (kW, use 0 if negative)
+
+// -------------------------------- v1 ---------------------------------------
+
+calculate S
+calculate L for every plugged-in car with Bc < Bt
+sort cars by L, lowest first
+
+tf_eff = tf + (1 - T) * max(0, th - tf)
+L      = (tf_eff - tc) - ((Bt - Bc) / 100) * C / P
+
+T: trust score, from 0 to 1
+tf: declared departure
+th: their usual departure (median of past ones, or a building default for new users)
+tf_eff: the departure the scheduler assumes
+
+for each car:                                  # sorted by laxity
+    need = ((Bt - Bc) / 100) * C / Δt          # kW to finish in this slot
+    p = min(P, S, max(need, 1.4))
+    if p < 1.4: p = 0
+    S = S - p
+    Bc = min(Bt, Bc + (p * Δt / C) * 100)
+
+tc = tc + Δt                                   # once, after all cars
+
+-- After Unplug --
+
+on incident:
+    remove incidents older than 30 days
+    add today's incident
+    if count > 2:
+        trust = trust - penalty
+
+if actual_departure - tf > grace and tf < th:
+    record incident (rolling 30-day window)
+    if incidents > 2:
+        T = max(0, T - 0.2)
+        honest_streak = 0
+else:
+    honest_streak += 1
+    if honest_streak == 10:
+        T = min(1, T + 0.1)
+        honest_streak = 0
+
+
+// -------------------------------- v2 ---------------------------------------
+
+
+S = max(0, safe_limit - building_load)
+
+active_evs = [ev for ev in evs if ev.Bc < ev.Bt]
+
+sort active_evs by laxity (lowest first)
+
+# STEP 1: Minimum allocation
+for ev in active_evs:
+    if S >= 1.4:
+        p = min(ev.P, 1.4, S)
+        ev.allocated_power = p
+        S -= p
+    else:
+        ev.allocated_power = 0
+
+# STEP 2: Distribute remaining power
+for ev in active_evs:
+    if S <= 0:
+        break
+
+    remaining_need = (
+        (ev.Bt - ev.Bc) / 100
+        * ev.C / Δt
+    )
+
+    extra = min(
+        ev.P - ev.allocated_power,
+        remaining_need - ev.allocated_power,
+        S
+    )
+
+    extra = max(0, extra)
+
+    ev.allocated_power += extra
+    S -= extra
+
+# STEP 3: Update battery percentages
+for ev in active_evs:
+    p = ev.allocated_power
+
+    ev.Bc = min(
+        ev.Bt,
+        ev.Bc + (p * Δt / ev.C) * 100
+    )
+
+tc = tc + Δt
