@@ -1,0 +1,116 @@
+16+1 registers [CPSR being 17th. SPSR comes in exception modes only]
+
+r0-r12 : General purpose - use w/o care of reserved functionality
+
+r0  : GPR - genrally resv for calling functions
+r1  : GPR - genrally resv for calling functions
+r2  : GPR - genrally resv for calling functions
+r3  : GPR - genrally resv for calling functions
+
+r4  : GPR - generally safe to preserve data after/during function calls
+r5  : GPR - generally safe to preserve data after/during function calls
+r6  : GPR - generally safe to preserve data after/during function calls
+r7  : GPR - generally safe to preserve data after/during function calls
+r8  : GPR - generally safe to preserve data after/during function calls
+r9  : GPR - generally safe to preserve data after/during function calls
+r10 : GPR - generally safe to preserve data after/during function calls
+r11 : GPR - generally safe to preserve data after/during function calls
+r12 : GPR - generally safe to preserve data after/during function calls
+
+r13 [ SP ] : Stack pointer      - Address location of stack in memory
+r14 [ LR ] : Link register      - Address location of where to return to after branch
+r15 [ PC ] : Program counter    - Address location of “next” operation to perform
+
+CPSR (Current Program Status Register) : 
+    The CPSR stores the current processors status and control information.
+        It contains:
+        - N – Negative flag
+        - Z – Zero flag
+        - C – Carry flag
+        - V – Overflow flag
+        - I – IRQ interrupt disable bit
+        - F – FIQ interrupt disable bit
+        - T – Thumb state bit
+        - Mode bits – Current processor mode
+
+SPSR (Saved Program Status Register) : 
+    The SPSR stores a backup copy of CPSR when the processor switches into an exception mode.
+
+        For example:
+        1. CPU is executing in User mode.
+        2. An interrupt or exception occurs.
+        3. CPU saves the current CPSR into the corresponding SPSR.
+        4. CPU switches to the exception-handling mode.
+        5. After handling the exception, the saved status can be restored.
+
+NOTE : The most important take away: Don’t use r13-r15 unless you really understand what you’re doing. 
+
+SPSR is an additional, banked register, available only in privileged exception modes
+
+" For normal ARM function calls, the commonly used AAPCS convention is : "
+-   Register	            Purpose
+`   R0 – R3	                Function arguments
+    R0 – R1	                Return values
+    R4 – R11	            Callee-saved registers
+`
+R12	Scratch register (IP)
+R13	Stack Pointer (SP)
+R14	Link Register (LR)
+R15	Program Counter (PC)
+
+"For Linux ARM32 EABI : "
+
+-   Register	Purpose
+`   R7	        System call number
+    R0–R6	    System call arguments
+    R0	        Return value
+`
+
+Common ARM32        Syscall         Purpose
+Linux syscalls      Number (R7)	
+---------------------------------------------------------------------
+exit	            1	            Terminate current process/thread
+fork	            2	            Create a child process
+read	            3	            Read data from a file/descriptor
+write	            4	            Write data to a file/descriptor
+open	            5	            Open a file (legacy interface)
+close	            6	            Close a file descriptor
+execve	            11	            Execute a program
+getpid	            20	            Get process ID
+getuid	            24	            Get user ID (legacy interface)
+kill	            37	            Send a signal to a process
+mkdir	            39	            Create a directory
+rmdir	            40	            Remove an empty directory
+dup	                41	            Duplicate a file descriptor
+pipe	            42	            Create a pipe
+brk	                45	            Adjust program break
+ioctl	            54	            Device-specific control
+fcntl	            55	            File descriptor operations
+getppid	            64	            Get parent process ID
+getcwd	            183	            Get current working directory
+mmap2	            192	            Map memory
+munmap	            91	            Unmap memory
+clone	            120	            Create a task/thread
+socket	            281	            Create a socket
+connect	            283	            Connect a socket
+accept	            285	            Accept a connection
+
+The ARM equivalent of x86s syscall instruction is SVC (Supervisor Call).
+
+`For Linux ARM, the instruction is SVC #0 (also historically called SWI).`
+
+x86-64 vs ARM
+Feature	            x86-64	                    ARM32 (AArch32)	        ARM64 (AArch64)
+Instruction	        syscall	                    SVC #0	                SVC #0
+Syscall number	    RAX	                        R7	                    X8
+Arguments	        RDI, RSI, RDX, R10, R8, R9	R0–R6	                X0–X5
+Return value	    RAX	                        R0	                    X0
+Kernel transition	SYSCALL mechanism	        Synchronous exception	Synchronous exception
+
+Example: Linux ARM32
+
+MOV R0, #1          @ stdout
+LDR R1, =message    @ buffer
+MOV R2, #6          @ length
+MOV R7, #4          @ write syscall
+SVC #0              @ Enter kernel
